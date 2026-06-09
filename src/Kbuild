@@ -1,0 +1,2 @@
+obj-m += nft_reject.o
+obj-m += nft_reject_inet.o
