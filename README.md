@@ -92,6 +92,23 @@ warp-cli connect
 warp-cli status        # -> Connected
 ```
 
+To start automatically on every boot:
+
+```bash
+sudo systemctl enable warp-svc
+```
+
+> **Heads-up — the tray app may crash-loop and flash your screen.**
+> On Jetson desktop images `warp-taskbar` (the 1.1.1.1 GUI tray app) can crash
+> repeatedly (`status=5/TRAP`) under Wayland, popping a window open/closed every
+> few seconds and making the desktop unusable. This is the **GUI indicator only**
+> — it does **not** affect the tunnel. If it happens, mask it (the CLI keeps
+> working fine):
+> ```bash
+> systemctl --user mask warp-taskbar.service
+> systemctl --user stop warp-taskbar.service
+> ```
+
 ## Validate
 
 ```bash
@@ -152,6 +169,12 @@ when you want the **whole device** routed through WARP automatically.
 - **Still Disconnected after install:** confirm the module is loaded
   (`lsmod | grep nft_reject`) and inspect `journalctl -u warp-svc -n 50` for any
   *other* missing nftables feature.
+- **Screen flashing / can't interact after enabling TUN:** the `warp-taskbar`
+  GUI app is crash-looping (see the heads-up above). Mask it with
+  `systemctl --user mask warp-taskbar.service && systemctl --user stop warp-taskbar.service`.
+  The tunnel is unaffected.
+- **Tested working on:** Jetson Orin NX (R36.4.7, kernel `5.15.148-tegra`) —
+  full-tunnel `warp=on`, tray app masked, auto-start on boot.
 
 ## License
 
