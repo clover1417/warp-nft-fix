@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-#
-# test-warp.sh — Validate that Cloudflare WARP works in full-tunnel (TUN) mode.
-# Switches WARP to warp mode, connects, and checks that traffic egresses through
-# Cloudflare (warp=on). Does not need root.
-#
+# SPDX-License-Identifier: GPL-2.0-only
 set -uo pipefail
 
 TRACE="https://www.cloudflare.com/cdn-cgi/trace"
@@ -13,8 +9,8 @@ die()  { printf '\033[1;31m[x]\033[0m %s\n' "$*" >&2; exit 1; }
 
 command -v warp-cli >/dev/null || die "warp-cli not found."
 
-if ! lsmod | grep -q '^nft_reject'; then
-  warn "nft_reject is not loaded. Run ./install.sh first (TUN mode will fail without it)."
+if ! grep -q '^nft_reject_inet ' /proc/modules && [[ $(modinfo -n nft_reject_inet 2>/dev/null) != '(builtin)' ]]; then
+  warn "nft_reject_inet is not loaded. Run sudo ./install.sh first."
 fi
 
 log "Direct (no WARP):"
@@ -30,7 +26,7 @@ for i in $(seq 1 10); do
   sleep 2
   s="$(warp-cli status 2>/dev/null | head -1)"
   printf '    t+%02ds: %s\n' "$((i*2))" "$s"
-  echo "$s" | grep -qi 'Connected' && { ok=1; break; }
+  grep -Eqi '^(Status update:[[:space:]]*)?Connected[[:space:]]*$' <<< "$s" && { ok=1; break; }
 done
 [ "$ok" -eq 1 ] || die "WARP did not reach Connected. Check: journalctl -u warp-svc -n 50"
 
@@ -38,5 +34,5 @@ log "Through WARP (TUN):"
 out="$(curl -s --max-time 15 "$TRACE" | grep -E '^(warp|ip|colo)=')"
 echo "$out" | sed 's/^/    /'
 echo "$out" | grep -q '^warp=on' \
-  && log "PASS — traffic is going through Cloudflare WARP in full-tunnel mode." \
-  || die "warp= is not 'on'. Tunnel is up but egress is not WARP — investigate."
+  && log "PASS: traffic is going through Cloudflare WARP in full-tunnel mode." \
+  || die "WARP reports Connected, but the trace did not return warp=on."

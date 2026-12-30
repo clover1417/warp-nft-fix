@@ -1,2 +1,15 @@
-obj-m += nft_reject.o
-obj-m += nft_reject_inet.o
+# SPDX-License-Identifier: GPL-2.0-only
+series := $(VERSION).$(PATCHLEVEL)
+
+ifeq ($(series),6.8)
+# JetPack 7.2 backported the two-argument validator without changing 6.8.12.
+ifneq ($(shell grep -F 'struct nft_data **' $(srctree)/include/net/netfilter/nft_reject.h),)
+ccflags-y += -DNFT_REJECT_VALIDATE_HAS_DATA
+endif
+else ifneq ($(series),5.15)
+$(error Unsupported kernel $(KERNELRELEASE). warp-nft-fix requires Linux 5.15 or 6.8)
+endif
+
+obj-m := nft_reject.o nft_reject_inet.o
+nft_reject-y := $(series)/nft_reject.o
+nft_reject_inet-y := $(series)/nft_reject_inet.o
